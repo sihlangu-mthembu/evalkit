@@ -25,7 +25,11 @@ MONTHS = {
         start=1,
     )
 }
-_MONTH_RE = "|".join(MONTHS)
+MONTHS.update({
+    "jan": 1, "feb": 2, "mar": 3, "apr": 4, "jun": 6,
+    "jul": 7, "aug": 8, "sep": 9, "sept": 9, "oct": 10, "nov": 11, "dec": 12,
+})
+_MONTH_RE = "|".join(sorted(MONTHS, key=len, reverse=True))
 
 ABSTAIN_PATTERNS = [
     r"\bnot specified\b",
@@ -69,10 +73,10 @@ def extract_dates(text: str) -> set[tuple[int, int, int]]:
 
 
 def extract_numbers(text: str) -> set[float]:
-    """Return every number in the text as a float ('3,300' -> 3300.0)."""
+    """Return every number in the text as a float ('3,300' or '3 300' -> 3300.0, '-5.2' -> -5.2)."""
     numbers = set()
-    for raw in re.findall(r"(?<![\w.])\d[\d,]*(?:\.\d+)?", text):
-        cleaned = raw.rstrip(",").replace(",", "")
+    for raw in re.findall(r"(?<![\w.])(?:-?(?:\d{1,3}(?:[ ,]\d{3})+|\d+)(?:\.\d+)?)", text):
+        cleaned = raw.rstrip(", ").replace(",", "").replace(" ", "")
         try:
             numbers.add(float(cleaned))
         except ValueError:
@@ -87,39 +91,45 @@ def _parse_golden_date(value: str) -> tuple[int, int, int] | None:
 
 def matches(response: str, target: str) -> bool:
     """True if `target` (a date, number or phrase) appears in `response`."""
-    target_date = _parse_golden_date(target)
+    resp = response or ""
+    tgt = target or ""
+    target_date = _parse_golden_date(tgt)
     if target_date:
-        return target_date in extract_dates(response)
-    plain = target.replace(",", "").replace("£", "").replace("$", "").strip()
-    if re.fullmatch(r"\d+(?:\.\d+)?", plain):
-        return float(plain) in extract_numbers(response)
-    return normalise(target) in normalise(response)
+        return target_date in extract_dates(resp)
+    plain = re.sub(r"^(?:ZAR|R|£|\$|€)\s*", "", tgt.strip(), flags=re.I).replace(",", "").replace(" ", "")
+    if re.fullmatch(r"-?\d+(?:\.\d+)?", plain):
+        return float(plain) in extract_numbers(resp)
+    nt = normalise(tgt)
+    if not nt:
+        return False
+    return f" {nt} " in f" {normalise(resp)} "
 
 
 def abstained(response: str) -> bool:
-    lowered = response.lower()
+    lowered = (response or "").lower()
     return any(re.search(pattern, lowered) for pattern in ABSTAIN_PATTERNS)
 
 
-def score_response(question: dict[str, Any], response: str) -> dict[str, Any]:
+def score_response(question: dict[str, Any], response: str | None) -> dict[str, Any]:
     """Score one response. Returns {'label', 'points', 'flags'}."""
+    resp = response or ""
     golden = [question["answer"], *question.get("accept", [])]
     distractors = question.get("distractors", [])
 
     flags = []
-    hit_distractors = [d for d in distractors if matches(response, d)]
+    hit_distractors = [d for d in distractors if matches(resp, d)]
     if hit_distractors:
         flags.append("mentions_distractor:" + "|".join(hit_distractors))
-    if abstained(response):
+    if abstained(resp):
         flags.append("abstained")
 
-    if any(matches(response, g) for g in golden):
+    if any(matches(resp, g) for g in golden):
         label = "correct"
     elif "abstained" in flags:
         label = "no_answer"
     elif hit_distractors:
         label = "distractor"
-    elif question.get("answer_type") == "date" and _year_only(question["answer"], response):
+    elif question.get("answer_type") == "date" and _year_only(question["answer"], resp):
         label = "partial"
     else:
         label = "wrong"
