@@ -91,3 +91,11 @@ def test_an_accepted_answer_without_plain_letters():
     assert evidence.clues("what is the symbol for ohm", "Ω", "The symbol is Ω.")["share"] == 1
     assert evidence.clues("what is the symbol for ohm", "Ω", "The symbol is W.")["share"] == 0
     assert score_response({"question": "q", "answer": "?!"}, "")["label"] in ("wrong", "needs_person")
+
+
+def test_a_shared_surname_is_not_the_same_person():
+    q = "who founded the fashion label"
+    assert evidence.clues(q, "Serena Khumalo", "Venus Khumalo")["another first name"] == 1
+    assert label("Serena Khumalo", "Venus Khumalo", q) != "correct"
+    for said in ("Serena Khumalo", "S. Khumalo", "It was founded by Khumalo.", "Serena Jane Khumalo and her sister Venus Khumalo"):
+        assert evidence.clues(q, "Serena Khumalo", said)["another first name"] == 0, said

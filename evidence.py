@@ -97,6 +97,15 @@ def is_name(gold: str) -> bool:
     return 2 <= len(ws) <= 6 and all(w[0].isupper() for w in ws) and not re.search(r"\d", gold)
 
 
+def other_first(gold: str, answer: str) -> bool:
+    """Venus Williams for Serena Williams: the surname is there, always behind somebody else's first name."""
+    *firsts, last = [w for w in re.findall(r"[A-Za-z'-]+", clean(gold)) if w.lower() not in STOP]
+    before = re.findall(rf"(?:([A-Z][A-Za-z'-]{{2,}})\.? )?(?:[A-Z]\.? ?)*\b{re.escape(last)}\b", clean(answer))
+    known = [stem(w.lower()) for w in firsts]
+    return bool(before) and all(b and b.lower() not in STOP and not any(alike(stem(b.lower()), k) or k[0] == b[0].lower() for k in known) for b in before)
+
+
+@lru_cache(maxsize=65536)
 def alike(a: str, b: str) -> bool:
     """The same word spelled a little differently: Haliaeetus, Haliaetus."""
     if a == b:
@@ -133,6 +142,7 @@ def clues(question: str, gold: str, answer: str) -> dict[str, float]:
     # people: the surname carries it
     f["name"] = float(is_name(gold))
     f["surname"] = float(bool(f["name"]) and hit.get(want[-1], False))
+    f["another first name"] = float(bool(f["surname"]) and share < 1 and other_first(gold, answer))
     f["first name only"] = float(bool(f["name"]) and share > 0 and not f["surname"])
     # numbers and dates: near isn't good enough
     n_gold, n_said = numbers(gold), numbers(answer)
@@ -155,27 +165,28 @@ def clues(question: str, gold: str, answer: str) -> dict[str, float]:
 # How much each clue counts. Learned from people's marks on 15,099 real answers to other questions than the ones it was
 # tested on (scripts/fit.py). Added up, they give the chance that a person would call the answer right.
 WEIGHTS = {
-    "back": 2.4,
-    "surname": 1.808,
-    "name": -1.566,
-    "phrase": 1.514,
-    "date partly": 1.476,
-    "no answer": -1.447,
-    "share": 1.412,
-    "other date": -1.036,
-    "number there": 0.988,
-    "first name only": 0.82,
-    "date": -0.76,
-    "none": -0.707,
-    "other number": -0.671,
-    "all": 0.571,
-    "short": -0.525,
-    "date first": 0.519,
-    "number": -0.367,
-    "date there": 0.308,
-    "echo": -0.295,
-    "long gold": -0.221,
-    "denied": 0.021,
+    "back": 2.368,
+    "another first name": -1.996,
+    "surname": 1.858,
+    "date partly": 1.578,
+    "name": -1.514,
+    "share": 1.505,
+    "phrase": 1.482,
+    "no answer": -1.462,
+    "number there": 1.087,
+    "other date": -0.97,
+    "date": -0.833,
+    "first name only": 0.741,
+    "none": -0.702,
+    "other number": -0.645,
+    "date first": 0.582,
+    "short": -0.524,
+    "all": 0.492,
+    "number": -0.41,
+    "date there": 0.362,
+    "echo": -0.307,
+    "long gold": -0.302,
+    "denied": 0.034,
 }
 START = -0.073
 RIGHT, WRONG = 0.80, 0.20        # at or above: right. At or below: wrong. Between them a person looks
@@ -201,7 +212,7 @@ def why(f: dict[str, float]) -> str:
     out = ["the accepted answer is there word for word" if f["phrase"] else "every key word is there" if f["all"] else
            "none of the key words are there" if f["none"] else f"{f['share']:.0%} of the key words are there"]
     for k, text in (("denied", "it seems to say the accepted answer is NOT the answer"), ("no answer", "it says it couldn't find something"),
-                    ("first name only", "the surname is missing"), ("date partly", "the date is less exact"), ("other date", "it gives another date"),
+                    ("first name only", "the surname is missing"), ("another first name", "the surname matches but the first name is someone else's"), ("date partly", "the date is less exact"), ("other date", "it gives another date"),
                     ("other number", "it gives another number"), ("echo", "the accepted answer only repeats words from the question")):
         if f.get(k):
             out.append(text)

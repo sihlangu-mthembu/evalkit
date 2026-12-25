@@ -14,13 +14,28 @@ I built it while writing open-web research tasks designed to trip up frontier AI
 
 | Label | Meaning | Points |
 | --- | --- | --- |
-| `correct` | The golden answer (or an accepted alias) appears | 1 |
+| `correct` | At least 80% likely to be right: the golden answer (or an accepted alias) is there, in these words or close to them | 1 |
 | `partial` | Date questions only: the right year but not the full date | 0.5 |
 | `distractor` | The model gave one of the known wrong answers | 0 |
 | `no_answer` | The model declined or said it couldn't find the answer | 0 |
-| `wrong` | Anything else | 0 |
+| `wrong` | At most 20% likely to be right | 0 |
+| `needs_person` | The rules can't tell. The report lists these first, with the reason. Add `human_label` to the response to decide | its chance of being right |
 
 4. Writes a Markdown report (`reports/report.md`) with a per-model summary, a comparison of the automatic labels against my hand labels, and a breakdown of every failure with the evidence that proves the golden answer.
+
+## Tested on 9,690 answers marked by people
+
+Real answers from GPT-4, ChatGPT, GPT-3.5, Bing Chat and FiD ([QA-Eval](https://github.com/wangcunxiang/QA-Eval)). The weights were learned on other questions. **Live model test: NOT RUN.**
+
+| | Needed | Before | Now |
+|---|---|---|---|
+| Settled answers where the scorer and people agree | at least 95% | **91.1%** | 98.5% |
+| Right answers marked wrong | at most 3% | **10.2%** | 0.5% |
+| Wrong answers marked right | at most 10% | 1.6% | 6.0% |
+| Sent to a person | at most 20% | 0% | 9.6% |
+| Each system's score from settled answers alone, against people's | within 3 points | **7.8 to 9.1 too low** | **3.5 to 9.8 too high** |
+
+8 of 9 marks pass, against 5 before. The last row fails because doubtful answers are mostly wrong ones, so the report counts each at its chance of being right instead: that lands within 2.1 points for all five. An AI wrote the plan and the code; no person has reviewed them yet. Everything else: [real/RESULT.md](real/RESULT.md).
 
 ## Quick start
 
@@ -28,7 +43,7 @@ Needs Python 3.10 or newer. No packages to install; it uses only the standard li
 
 ```bash
 python run.py                      # score the bundled responses (free, offline)
-python -m unittest discover tests  # run the tests
+pip install pytest && pytest       # run the tests
 ```
 
 Then open `reports/report.md`.
@@ -76,7 +91,7 @@ Add one JSON object per line to `data/questions.jsonl`:
 
 ## Limitations
 
-- Matching is rule-based. A response that mentions the golden answer only in passing (for example, "it was not 80") would still score as correct.
+- Matching is rule-based, so it compares words and not meaning. A response that mentions the golden answer only in passing can still score as correct. A plain denial ("it was not 80") goes to a person.
 - The scorer can't tell an honest "I couldn't find it" from a false claim that the information doesn't exist. Both are labelled `no_answer`, and the human note captures the difference.
 - Observed responses were copied by hand from chat interfaces, and some long answers are trimmed (marked `[...]`).
 - 12 questions and 5 real responses is a demonstration, not a benchmark.
@@ -86,11 +101,14 @@ Add one JSON object per line to `data/questions.jsonl`:
 ```
 evalkit/
 ├── run.py               # loads data, runs scoring, writes the report
-├── score.py             # scoring rules (dates, numbers, text, abstentions, distractors)
+├── score.py             # turns the evidence into a label
+├── evidence.py          # the clues, their weights and the reason in words
+├── real/                # the plan and result on real answers
+├── scripts/             # the scoring behind them, and how the weights were learned
 ├── data/questions.jsonl
 ├── responses/           # observed and synthetic responses
 ├── reports/             # generated report.md and results.csv
-└── tests/test_score.py
+└── tests/
 ```
 
 ## Author

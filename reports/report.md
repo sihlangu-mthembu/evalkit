@@ -1,6 +1,6 @@
 # evalkit report
 
-Generated 2026-12-25 14:11 from 12 questions and 17 responses (observed_2026-10.jsonl, demo_synthetic.jsonl).
+Generated 2026-12-25 14:13 from 12 questions and 17 responses (observed_2026-10.jsonl, demo_synthetic.jsonl).
 
 ## Summary by model
 
