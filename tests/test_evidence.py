@@ -85,3 +85,9 @@ def test_the_bundled_real_answers_still_match_the_hand_labels():
 def test_every_weight_belongs_to_a_clue():
     f = evidence.clues("when", "2 June 1943", "in 1943") | evidence.clues("how many", "80", "90") | evidence.clues("who", "Lerato Dube", "Dube")
     assert set(evidence.WEIGHTS) == set(f)
+
+
+def test_an_accepted_answer_without_plain_letters():
+    assert evidence.clues("what is the symbol for ohm", "Ω", "The symbol is Ω.")["share"] == 1
+    assert evidence.clues("what is the symbol for ohm", "Ω", "The symbol is W.")["share"] == 0
+    assert score_response({"question": "q", "answer": "?!"}, "")["label"] in ("wrong", "needs_person")

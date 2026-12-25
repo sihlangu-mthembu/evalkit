@@ -49,3 +49,4 @@ Written on 25 December 2026, with the code committed alongside it.
 - **I expect mark 5 to fail, because I set it badly.** The doubtful answers are mostly wrong ones. Leaving them out flatters every system by 5 to 10 points on the building side. It stays as written. The report uses something better: a doubtful answer counts at its chance of being right until a person decides. That came within 2.0 points for all five in building, and is printed next to the mark.
 - **"It was not 80"** used to score as correct when the answer was 80. It now goes to a person.
 - **Found on the way:** the repo's automated checks ran only one of its two test files. They now run all of them.
+- **The first try at the held-back run crashed** on an accepted answer with no plain letters in it, before it printed any score for the new version. The original's scores had already been printed. Only the crash was fixed, and the run started again.

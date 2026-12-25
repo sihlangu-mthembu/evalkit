@@ -110,9 +110,9 @@ def alike(a: str, b: str) -> bool:
 
 def clues(question: str, gold: str, answer: str) -> dict[str, float]:
     asked = set(tokens(question))
-    want = [w for w in tokens(gold) if w not in STOP] or list(tokens(gold))
+    want = [w for w in tokens(gold) if w not in STOP] or list(tokens(gold)) or [gold.strip().lower()]      # Ω, 東京, or a bare symbol
     said = tokens(answer)
-    have = set(said)
+    have = set(said) | ({want[0]} if not tokens(gold) and want[0] in answer.lower() else set())
     new = [w for w in want if w not in asked]                                         # what the question didn't already say
     key = new or want
 
