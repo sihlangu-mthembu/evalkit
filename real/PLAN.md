@@ -40,3 +40,12 @@ A rule can't always tell. The new version may say "a person must look" instead o
 - **The `distractor` label:** no public data lists tempting wrong answers.
 - **The `no_answer` label:** the people here marked only right or wrong. I report how often it is used, and read 50 of them.
 - **Live runs** against the Anthropic API.
+
+## Added after building, before the held-back run
+
+Written on 25 December 2026, with the code committed alongside it.
+
+- **How it decides now.** 21 clues, such as how many of the accepted answer's key words are there, whether the surname is, whether it gives another date. Their weights were learned from people's marks on the Natural Questions part only. They add up to the chance that a person would call the answer right: 80% or more is `correct`, 20% or less is `wrong`, and anything between is `needs_person`, with the reason.
+- **I expect mark 5 to fail, because I set it badly.** The doubtful answers are mostly wrong ones. Leaving them out flatters every system by 5 to 10 points on the building side. It stays as written. The report uses something better: a doubtful answer counts at its chance of being right until a person decides. That came within 2.0 points for all five in building, and is printed next to the mark.
+- **"It was not 80"** used to score as correct when the answer was 80. It now goes to a person.
+- **Found on the way:** the repo's automated checks ran only one of its two test files. They now run all of them.

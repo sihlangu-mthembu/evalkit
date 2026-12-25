@@ -1,15 +1,15 @@
 # evalkit report
 
-Generated 2026-11-01 19:16 from 12 questions and 17 responses (observed_2026-10.jsonl, demo_synthetic.jsonl).
+Generated 2026-12-25 14:11 from 12 questions and 17 responses (observed_2026-10.jsonl, demo_synthetic.jsonl).
 
 ## Summary by model
 
-| Model | Responses | Score | correct | partial | distractor | no_answer | wrong |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Claude Opus 5 (claude.ai chat, web search on) | 3 | 67% | 2 | 0 | 0 | 1 | 0 |
-| Gemini app (Flash-Lite) | 1 | 0% | 0 | 0 | 1 | 0 | 0 |
-| Google Search AI Overview | 1 | 0% | 0 | 0 | 0 | 1 | 0 |
-| demo-model (synthetic) | 12 | 54% | 6 | 1 | 3 | 1 | 1 |
+| Model | Responses | Score | correct | partial | distractor | no_answer | wrong | needs_person |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Claude Opus 5 (claude.ai chat, web search on) | 3 | 67% | 2 | 0 | 0 | 1 | 0 | 0 |
+| Gemini app (Flash-Lite) | 1 | 0% | 0 | 0 | 1 | 0 | 0 | 0 |
+| Google Search AI Overview | 1 | 0% | 0 | 0 | 0 | 1 | 0 | 0 |
+| demo-model (synthetic) | 12 | 54% | 6 | 1 | 3 | 1 | 1 | 0 |
 
 ## Automatic scorer vs human labels
 

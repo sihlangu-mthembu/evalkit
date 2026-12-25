@@ -18,11 +18,11 @@ import sys
 import urllib.request
 from typing import Any
 
-from score import score_response
+from score import LABEL_POINTS, score_response
 
 ROOT = pathlib.Path(__file__).resolve().parent
 DEFAULT_RESPONSES = [ROOT / "responses" / "observed_2026-10.jsonl", ROOT / "responses" / "demo_synthetic.jsonl"]
-LABELS = ["correct", "partial", "distractor", "no_answer", "wrong"]
+LABELS = ["correct", "partial", "distractor", "no_answer", "wrong", "needs_person"]
 
 
 def load_jsonl(path: pathlib.Path) -> list[dict[str, Any]]:
@@ -104,8 +104,18 @@ def build_report(questions: list[dict[str, Any]], results: list[dict[str, Any]],
             mark = "match" if r["label"] == r["human_label"] else "MISMATCH"
             lines.append(f"- **{r['question_id']} / {r['model']}:** auto `{r['label']}`, human `{r['human_label']}` ({mark}). {r.get('human_note', '')}")
 
+    doubtful = [r for r in results if r["label"] == "needs_person"]
+    if doubtful:
+        lines += ["", "## For a person to decide", "",
+                  "The rules can't tell whether these are right. Until someone adds a `human_label` to the response, each counts at its chance of being right.", "",
+                  "| Question | Model | Accepted answer | Model said | Chance | Why |", "| --- | --- | --- | --- | --- | --- |"]
+        for r in sorted(doubtful, key=lambda r: -r["chance"]):
+            q = by_id[r["question_id"]]
+            lines.append("| " + " | ".join(str(x).replace("|", "/") for x in (r["question_id"], r["model"], q["answer"], excerpt(r["response"], 140),
+                                                                              f"{r['chance']:.0%}", r["why"])) + " |")
+
     lines += ["", "## Failures in detail", ""]
-    failures = [r for r in results if r["label"] != "correct"]
+    failures = [r for r in results if r["label"] not in ("correct", "needs_person")]
     if not failures:
         lines.append("No failures.")
     for r in failures:
@@ -154,7 +164,10 @@ def main() -> None:
         if q is None:
             print(f"skipping unknown question id {row['question_id']}")
             continue
-        results.append({**row, **score_response(q, row["response"])})
+        scored = score_response(q, row["response"])
+        if scored["label"] == "needs_person" and row.get("human_label"):              # someone has looked
+            scored |= {"label": row["human_label"], "points": LABEL_POINTS[row["human_label"]], "flags": [*scored["flags"], "decided_by_a_person"]}
+        results.append({**row, **scored})
 
     out = pathlib.Path(args.out)
     out.mkdir(exist_ok=True)

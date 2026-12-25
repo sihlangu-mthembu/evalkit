@@ -3,19 +3,23 @@
 Compares one model response with a question's golden answer and returns a
 label, a score and a list of flags. Pure Python, no dependencies.
 
-Labels, checked in this order:
-    correct    the golden answer (or an accepted alias) appears in the response
-    no_answer  the model declined or said it could not find the answer
-    distractor the model gave a known wrong answer listed for the question
-    partial    a date question where only the correct year appears
-    wrong      anything else
+The clues in evidence.py give the chance that a person would call the answer right. Labels, checked in this order:
+    correct       at least 80% likely to be right
+    no_answer     the model declined or said it could not find the answer
+    distractor    the model gave a known wrong answer listed for the question
+    partial       a date question where only the correct year appears
+    wrong         at most 20% likely to be right
+    needs_person  anything between: the rules can't tell, so they don't guess
 """
 
 import re
 import unicodedata
 from typing import Any
 
-LABEL_POINTS = {"correct": 1.0, "partial": 0.5, "no_answer": 0.0, "distractor": 0.0, "wrong": 0.0}
+import evidence
+
+LABEL_POINTS = {"correct": 1.0, "partial": 0.5, "no_answer": 0.0, "distractor": 0.0, "wrong": 0.0,
+                "needs_person": 0.5}
 
 MONTHS = {
     name: number
@@ -30,19 +34,6 @@ MONTHS.update({
     "jul": 7, "aug": 8, "sep": 9, "sept": 9, "oct": 10, "nov": 11, "dec": 12,
 })
 _MONTH_RE = "|".join(sorted(MONTHS, key=len, reverse=True))
-
-ABSTAIN_PATTERNS = [
-    r"\bnot specified\b",
-    r"\bcouldn'?t\b",
-    r"\bcould not\b",
-    r"\bunable to\b",
-    r"\bno (?:reliable )?information\b",
-    r"\bnot (?:publicly )?available\b",
-    r"\bi don'?t know\b",
-    r"\bnone of the sources\b",
-    r"\bcannot (?:find|determine|confirm)\b",
-]
-
 
 def normalise(text: str) -> str:
     """Lower-case, fold accents, turn '&' into 'and' and strip punctuation."""
@@ -106,12 +97,12 @@ def matches(response: str, target: str) -> bool:
 
 
 def abstained(response: str) -> bool:
-    lowered = (response or "").lower()
-    return any(re.search(pattern, lowered) for pattern in ABSTAIN_PATTERNS)
+    return evidence.abstained(response or "")
 
 
 def score_response(question: dict[str, Any], response: str | None) -> dict[str, Any]:
-    """Score one response. Returns {'label', 'points', 'flags'}."""
+    """Score one response. Returns {'label', 'points', 'flags', 'chance', 'why'}; an answer that needs a person counts
+    at its chance of being right until someone has looked."""
     resp = response or ""
     golden = [question["answer"], *question.get("accept", [])]
     distractors = question.get("distractors", [])
@@ -123,17 +114,21 @@ def score_response(question: dict[str, Any], response: str | None) -> dict[str, 
     if abstained(resp):
         flags.append("abstained")
 
-    if any(matches(resp, g) for g in golden):
+    likely, clue, _ = evidence.best(question.get("question", ""), golden, resp)
+    vague = question.get("answer_type") == "date" and _parse_golden_date(question["answer"]) is not None and not clue.get("date there")
+    if likely >= evidence.RIGHT and not clue["denied"] and not vague:
         label = "correct"
-    elif "abstained" in flags:
+    elif "abstained" in flags and not (likely > evidence.WRONG and clue["share"]):
         label = "no_answer"
     elif hit_distractors:
         label = "distractor"
     elif question.get("answer_type") == "date" and _year_only(question["answer"], resp):
         label = "partial"
-    else:
+    elif likely <= evidence.WRONG:
         label = "wrong"
-    return {"label": label, "points": LABEL_POINTS[label], "flags": flags}
+    else:
+        label = "needs_person"
+    return {"label": label, "points": round(likely, 2) if label == "needs_person" else LABEL_POINTS[label], "flags": flags, "chance": round(likely, 2), "why": evidence.why(clue)}
 
 
 def _year_only(golden_answer: str, response: str) -> bool:
